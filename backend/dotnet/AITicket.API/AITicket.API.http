@@ -1,0 +1,11 @@
+@AITicket.API_HostAddress = http://localhost:5289
+
+GET {{AITicket.API_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{AITicket.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

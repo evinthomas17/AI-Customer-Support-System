@@ -1,0 +1,25 @@
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+.env
+
+# Django
+backend/django/db.sqlite3
+backend/django/staticfiles/
+
+# React
+frontend/node_modules/
+frontend/dist/
+
+# .NET
+backend/dotnet/**/bin/
+backend/dotnet/**/obj/
+
+# IDE
+.vscode/
+.vs/
+
+# Secrets
+appsettings.Development.json
