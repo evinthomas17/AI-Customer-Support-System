@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/AIbackend/">
+    <Project Path="AIbackend/AITicket.API/AITicket.API.csproj" />
+    <Project Path="AIbackend/AITicket.Models/AITicket.Models.csproj" />
+    <Project Path="AIbackend/AITicket.Data/AITicket.Data.csproj" />
+    <Project Path="AIbackend/AITicket.Repository/AITicket.Repository.csproj" />
+    <Project Path="AIbackend/AITicket.Service/AITicket.Service.csproj" />
+  </Folder>
+</Solution>
