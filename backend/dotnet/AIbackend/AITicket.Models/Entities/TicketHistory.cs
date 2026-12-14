@@ -14,7 +14,7 @@ namespace AITicket.Models.Entities
         public string ChangedByUserId { get; set; } = string.Empty;
 
         public string? Remarks { get; set; }
-
+        
         public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
 
         // Navigation property
