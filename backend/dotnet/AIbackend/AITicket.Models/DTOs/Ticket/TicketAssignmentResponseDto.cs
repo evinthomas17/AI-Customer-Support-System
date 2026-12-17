@@ -1,3 +1,4 @@
+
 namespace AITicket.Models.DTOs.Ticket
 {
     public class TicketAssignmentResponseDto
@@ -15,5 +16,7 @@ namespace AITicket.Models.DTOs.Ticket
         public DateTime AssignedAt { get; set; }
 
         public DateTime? UnassignedAt { get; set; }
+
+        public string? Remarks { get; set; }
     }
 }

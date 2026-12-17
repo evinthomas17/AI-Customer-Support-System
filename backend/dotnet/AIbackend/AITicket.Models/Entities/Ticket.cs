@@ -7,17 +7,19 @@ namespace AITicket.Models.Entities
 
         public int ComplaintId { get; set; }
 
+        public int TeamId { get; set; }
+
         public string TicketNumber { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
 
-        public string Priority { get; set; } = "Medium";
+        public string Priority { get; set; } = string.Empty;
 
         public string Status { get; set; } = "Open";
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime CreatedAt { get; set; }
 
         public DateTime? UpdatedAt { get; set; }
 
@@ -25,8 +27,10 @@ namespace AITicket.Models.Entities
 
         public DateTime? ClosedAt { get; set; }
 
-        // Navigation properties
+        // Relationships
         public Complaint Complaint { get; set; } = null!;
+
+        public Team Team { get; set; } = null!;
 
         public ICollection<TicketAssignment> Assignments { get; set; }
             = new List<TicketAssignment>();

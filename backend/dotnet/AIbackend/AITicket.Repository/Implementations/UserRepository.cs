@@ -1,3 +1,4 @@
+
 using AITicket.Data.Context;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
@@ -29,7 +30,6 @@ namespace AITicket.Repository.Implementations
         public async Task<IEnumerable<User>> GetAllUsersAsync()
         {
             return await _context.Users
-                .OrderBy(u => u.FullName)
                 .ToListAsync();
         }
 
@@ -37,8 +37,17 @@ namespace AITicket.Repository.Implementations
         {
             return await _context.Users
                 .Where(u => u.IsActive)
-                .OrderBy(u => u.FullName)
                 .ToListAsync();
+        }
+
+        public void Update(User user)
+        {
+            _context.Users.Update(user);
+        }
+
+        public async Task<int> SaveChangesAsync()
+        {
+            return await _context.SaveChangesAsync();
         }
     }
 }

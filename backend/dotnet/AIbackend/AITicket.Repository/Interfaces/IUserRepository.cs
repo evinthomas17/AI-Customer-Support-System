@@ -1,3 +1,4 @@
+
 using AITicket.Models.Entities;
 
 namespace AITicket.Repository.Interfaces
@@ -11,5 +12,9 @@ namespace AITicket.Repository.Interfaces
         Task<IEnumerable<User>> GetAllUsersAsync();
 
         Task<IEnumerable<User>> GetActiveUsersAsync();
+
+        void Update(User user);
+
+        Task<int> SaveChangesAsync();
     }
 }

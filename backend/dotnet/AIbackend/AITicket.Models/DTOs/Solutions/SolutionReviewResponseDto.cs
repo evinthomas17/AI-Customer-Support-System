@@ -1,3 +1,4 @@
+
 namespace AITicket.Models.DTOs.Solutions
 {
     public class SolutionReviewResponseDto

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212103727_InitialCreate";
+    public override string LastMigrationId => "20261217105914_AddRefreshToken";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -319,6 +319,38 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Products");
             });
 
+        modelBuilder.Entity("AITicket.Models.Entities.RefreshToken", b =>
+            {
+                var refreshTokenId = b.Property<int>("RefreshTokenId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(refreshTokenId);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("RefreshTokenId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("RefreshTokens");
+            });
+
         modelBuilder.Entity("AITicket.Models.Entities.SolutionReview", b =>
             {
                 var solutionReviewId = b.Property<int>("SolutionReviewId")
@@ -347,12 +379,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("SubmittedAt")
                     .HasColumnType("datetime2");
 
+                b.Property<int>("TechnicianId")
+                    .HasColumnType("int");
+
                 b.Property<int>("TicketId")
                     .HasColumnType("int");
 
                 b.HasKey("SolutionReviewId");
 
                 b.HasIndex("ReviewedByTeamHeadId");
+
+                b.HasIndex("TechnicianId");
 
                 b.HasIndex("TicketId");
 
@@ -483,6 +520,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<int>("TeamId")
+                    .HasColumnType("int");
+
                 b.Property<string>("TicketNumber")
                     .IsRequired()
                     .HasColumnType("nvarchar(450)");
@@ -498,6 +538,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ComplaintId")
                     .IsUnique();
+
+                b.HasIndex("TeamId");
 
                 b.HasIndex("TicketNumber")
                     .IsUnique();
@@ -518,6 +560,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("AssignedByTeamHeadId")
                     .HasColumnType("int");
+
+                b.Property<string>("Remarks")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<int>("TechnicianId")
                     .HasColumnType("int");
@@ -918,11 +964,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ticket");
             });
 
+        modelBuilder.Entity("AITicket.Models.Entities.RefreshToken", b =>
+            {
+                b.HasOne("AITicket.Models.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("AITicket.Models.Entities.SolutionReview", b =>
             {
                 b.HasOne("AITicket.Models.Entities.TeamHead", "ReviewedByTeamHead")
-                    .WithMany()
+                    .WithMany("SolutionReviews")
                     .HasForeignKey("ReviewedByTeamHeadId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("AITicket.Models.Entities.Technician", "Technician")
+                    .WithMany()
+                    .HasForeignKey("TechnicianId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
@@ -933,6 +996,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("ReviewedByTeamHead");
+
+                b.Navigation("Technician");
 
                 b.Navigation("Ticket");
             });
@@ -983,19 +1048,27 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("AITicket.Models.Entities.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.Navigation("Complaint");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("AITicket.Models.Entities.TicketAssignment", b =>
             {
                 b.HasOne("AITicket.Models.Entities.TeamHead", "AssignedByTeamHead")
-                    .WithMany()
+                    .WithMany("TicketAssignments")
                     .HasForeignKey("AssignedByTeamHeadId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
                 b.HasOne("AITicket.Models.Entities.Technician", "Technician")
-                    .WithMany()
+                    .WithMany("TicketAssignments")
                     .HasForeignKey("TechnicianId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
@@ -1116,6 +1189,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TeamHead");
 
                 b.Navigation("Technicians");
+            });
+
+        modelBuilder.Entity("AITicket.Models.Entities.TeamHead", b =>
+            {
+                b.Navigation("SolutionReviews");
+
+                b.Navigation("TicketAssignments");
+            });
+
+        modelBuilder.Entity("AITicket.Models.Entities.Technician", b =>
+            {
+                b.Navigation("TicketAssignments");
             });
 
         modelBuilder.Entity("AITicket.Models.Entities.Ticket", b =>

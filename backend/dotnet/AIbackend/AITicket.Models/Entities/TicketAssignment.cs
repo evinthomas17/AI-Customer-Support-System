@@ -1,3 +1,6 @@
+
+using System.ComponentModel.DataAnnotations;
+
 namespace AITicket.Models.Entities
 {
     public class TicketAssignment
@@ -10,9 +13,12 @@ namespace AITicket.Models.Entities
 
         public int AssignedByTeamHeadId { get; set; }
 
-        public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
+        public DateTime AssignedAt { get; set; }
 
         public DateTime? UnassignedAt { get; set; }
+
+        [StringLength(500)]
+        public string? Remarks { get; set; }
 
         // Navigation properties
         public Ticket Ticket { get; set; } = null!;

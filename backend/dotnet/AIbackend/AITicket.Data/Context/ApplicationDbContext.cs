@@ -13,183 +13,227 @@ namespace AITicket.Data.Context
         {
         }
 
-        // Entity DbSets
-        public DbSet<Customer> Customers => Set<Customer>();
-        public DbSet<Team> Teams => Set<Team>();
-        public DbSet<TeamHead> TeamHeads => Set<TeamHead>();
-        public DbSet<Technician> Technicians => Set<Technician>();
-        public DbSet<Product> Products => Set<Product>();
-        public DbSet<Complaint> Complaints => Set<Complaint>();
-        public DbSet<ComplaintAttachment> ComplaintAttachments => Set<ComplaintAttachment>();
-        public DbSet<VoiceCall> VoiceCalls => Set<VoiceCall>();
-        public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
-        public DbSet<ComplaintSummary> ComplaintSummaries => Set<ComplaintSummary>();
-        public DbSet<Ticket> Tickets => Set<Ticket>();
-        public DbSet<TicketAssignment> TicketAssignments => Set<TicketAssignment>();
-        public DbSet<TicketHistory> TicketHistories => Set<TicketHistory>();
-        public DbSet<SolutionReview> SolutionReviews => Set<SolutionReview>();
-        public DbSet<Notification> Notifications => Set<Notification>();
-        public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+        public DbSet<Customer> Customers { get; set; } = null!;
+
+        public DbSet<Team> Teams { get; set; } = null!;
+
+        public DbSet<TeamHead> TeamHeads { get; set; } = null!;
+
+        public DbSet<Technician> Technicians { get; set; } = null!;
+
+        public DbSet<Product> Products { get; set; } = null!;
+
+        public DbSet<Complaint> Complaints { get; set; } = null!;
+
+        public DbSet<ComplaintAttachment> ComplaintAttachments { get; set; } = null!;
+
+        public DbSet<VoiceCall> VoiceCalls { get; set; } = null!;
+
+        public DbSet<ConversationMessage> ConversationMessages { get; set; } = null!;
+
+        public DbSet<ComplaintSummary> ComplaintSummaries { get; set; } = null!;
+
+        public DbSet<Ticket> Tickets { get; set; } = null!;
+
+        public DbSet<TicketAssignment> TicketAssignments { get; set; } = null!;
+
+        public DbSet<TicketHistory> TicketHistories { get; set; } = null!;
+
+        public DbSet<SolutionReview> SolutionReviews { get; set; } = null!;
+
+        public DbSet<Notification> Notifications { get; set; } = null!;
+
+        public DbSet<AuditLog> AuditLogs { get; set; } = null!;
+
+        public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // User - Customer (One-to-One)
+            // User - Customer: One-to-One
             modelBuilder.Entity<User>()
                 .HasOne(u => u.Customer)
                 .WithOne(c => c.User)
                 .HasForeignKey<Customer>(c => c.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // User - TeamHead (One-to-One)
+            // User - TeamHead: One-to-One
             modelBuilder.Entity<User>()
                 .HasOne(u => u.TeamHead)
                 .WithOne(th => th.User)
                 .HasForeignKey<TeamHead>(th => th.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // User - Technician (One-to-One)
+            // User - Technician: One-to-One
             modelBuilder.Entity<User>()
                 .HasOne(u => u.Technician)
                 .WithOne(t => t.User)
                 .HasForeignKey<Technician>(t => t.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Team - TeamHead (One-to-One)
+            // Team - TeamHead: One-to-One
             modelBuilder.Entity<Team>()
                 .HasOne(t => t.TeamHead)
                 .WithOne(th => th.Team)
                 .HasForeignKey<TeamHead>(th => th.TeamId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Team - Technicians (One-to-Many)
-            modelBuilder.Entity<Team>()
-                .HasMany(t => t.Technicians)
-                .WithOne(t => t.Team)
+            // Team - Technicians: One-to-Many
+            modelBuilder.Entity<Technician>()
+                .HasOne(t => t.Team)
+                .WithMany(team => team.Technicians)
                 .HasForeignKey(t => t.TeamId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Customer - Complaints (One-to-Many)
-            modelBuilder.Entity<Customer>()
-                .HasMany(c => c.Complaints)
-                .WithOne(c => c.Customer)
+            // Customer - Complaints: One-to-Many
+            modelBuilder.Entity<Complaint>()
+                .HasOne(c => c.Customer)
+                .WithMany(customer => customer.Complaints)
                 .HasForeignKey(c => c.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Product - Complaints (One-to-Many)
-            modelBuilder.Entity<Product>()
-                .HasMany(p => p.Complaints)
-                .WithOne(c => c.Product)
+            // Product - Complaints: One-to-Many
+            modelBuilder.Entity<Complaint>()
+                .HasOne(c => c.Product)
+                .WithMany(product => product.Complaints)
                 .HasForeignKey(c => c.ProductId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Complaint - Attachments (One-to-Many)
-            modelBuilder.Entity<Complaint>()
-                .HasMany(c => c.Attachments)
-                .WithOne(a => a.Complaint)
+            // Complaint - Attachments: One-to-Many
+            modelBuilder.Entity<ComplaintAttachment>()
+                .HasOne(a => a.Complaint)
+                .WithMany(c => c.Attachments)
                 .HasForeignKey(a => a.ComplaintId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Complaint - VoiceCalls (One-to-Many)
-            modelBuilder.Entity<Complaint>()
-                .HasMany(c => c.VoiceCalls)
-                .WithOne(v => v.Complaint)
-                .HasForeignKey(v => v.ComplaintId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // VoiceCall - ConversationMessages (One-to-Many)
+            // Complaint - VoiceCalls: One-to-Many
             modelBuilder.Entity<VoiceCall>()
-                .HasMany(v => v.ConversationMessages)
-                .WithOne(m => m.VoiceCall)
-                .HasForeignKey(m => m.VoiceCallId)
+                .HasOne(vc => vc.Complaint)
+                .WithMany(c => c.VoiceCalls)
+                .HasForeignKey(vc => vc.ComplaintId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Complaint - ComplaintSummary (One-to-One)
-            modelBuilder.Entity<Complaint>()
-                .HasOne(c => c.ComplaintSummary)
-                .WithOne(s => s.Complaint)
-                .HasForeignKey<ComplaintSummary>(s => s.ComplaintId)
+            // VoiceCall - ConversationMessages: One-to-Many
+            modelBuilder.Entity<ConversationMessage>()
+                .HasOne(cm => cm.VoiceCall)
+                .WithMany(vc => vc.ConversationMessages)
+                .HasForeignKey(cm => cm.VoiceCallId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Complaint - Ticket (One-to-One)
-            modelBuilder.Entity<Complaint>()
-                .HasOne<Ticket>()
-                .WithOne(t => t.Complaint)
+            // Complaint - ComplaintSummary: One-to-One
+            modelBuilder.Entity<ComplaintSummary>()
+                .HasOne(cs => cs.Complaint)
+                .WithOne(c => c.ComplaintSummary)
+                .HasForeignKey<ComplaintSummary>(cs => cs.ComplaintId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Complaint - Ticket: One-to-One
+            // Complaint has no Ticket navigation property.
+            modelBuilder.Entity<Ticket>()
+                .HasOne(t => t.Complaint)
+                .WithOne()
                 .HasForeignKey<Ticket>(t => t.ComplaintId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Ticket - TicketAssignments (One-to-Many)
+            // Team - Tickets: One-to-Many
             modelBuilder.Entity<Ticket>()
-                .HasMany(t => t.Assignments)
-                .WithOne(a => a.Ticket)
+                .HasOne(t => t.Team)
+                .WithMany()
+                .HasForeignKey(t => t.TeamId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Ticket - TicketAssignments: One-to-Many
+            modelBuilder.Entity<TicketAssignment>()
+                .HasOne(a => a.Ticket)
+                .WithMany(t => t.Assignments)
                 .HasForeignKey(a => a.TicketId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Technician - TicketAssignments (One-to-Many)
-            modelBuilder.Entity<Technician>()
-                .HasMany<TicketAssignment>()
-                .WithOne(a => a.Technician)
+            // Technician - TicketAssignments: One-to-Many
+            modelBuilder.Entity<TicketAssignment>()
+                .HasOne(a => a.Technician)
+                .WithMany(t => t.TicketAssignments)
                 .HasForeignKey(a => a.TechnicianId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // TeamHead - TicketAssignments (One-to-Many)
-            modelBuilder.Entity<TeamHead>()
-                .HasMany<TicketAssignment>()
-                .WithOne(a => a.AssignedByTeamHead)
+            // TeamHead - TicketAssignments: One-to-Many
+            modelBuilder.Entity<TicketAssignment>()
+                .HasOne(a => a.AssignedByTeamHead)
+                .WithMany(th => th.TicketAssignments)
                 .HasForeignKey(a => a.AssignedByTeamHeadId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Ticket - TicketHistory (One-to-Many)
-            modelBuilder.Entity<Ticket>()
-                .HasMany(t => t.TicketHistories)
-                .WithOne(h => h.Ticket)
+            // Ticket - TicketHistories: One-to-Many
+            modelBuilder.Entity<TicketHistory>()
+                .HasOne(h => h.Ticket)
+                .WithMany(t => t.TicketHistories)
                 .HasForeignKey(h => h.TicketId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Ticket - SolutionReviews (One-to-Many)
-            modelBuilder.Entity<Ticket>()
-                .HasMany(t => t.SolutionReviews)
-                .WithOne(r => r.Ticket)
-                .HasForeignKey(r => r.TicketId)
+            // Ticket - SolutionReviews: One-to-Many
+            modelBuilder.Entity<SolutionReview>()
+                .HasOne(sr => sr.Ticket)
+                .WithMany(t => t.SolutionReviews)
+                .HasForeignKey(sr => sr.TicketId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // TeamHead - SolutionReviews (One-to-Many)
-            modelBuilder.Entity<TeamHead>()
-                .HasMany<SolutionReview>()
-                .WithOne(r => r.ReviewedByTeamHead)
-                .HasForeignKey(r => r.ReviewedByTeamHeadId)
+            // TeamHead - SolutionReviews: One-to-Many
+            modelBuilder.Entity<SolutionReview>()
+                .HasOne(sr => sr.ReviewedByTeamHead)
+                .WithMany(th => th.SolutionReviews)
+                .HasForeignKey(sr => sr.ReviewedByTeamHeadId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Ticket - Notifications (One-to-Many, optional ticket)
-            modelBuilder.Entity<Ticket>()
-                .HasMany<Notification>()
-                .WithOne(n => n.Ticket)
-                .HasForeignKey(n => n.TicketId)
+            // Technician - SolutionReviews: Many-to-One
+            modelBuilder.Entity<SolutionReview>()
+                .HasOne(sr => sr.Technician)
+                .WithMany()
+                .HasForeignKey(sr => sr.TechnicianId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // User - Notifications (One-to-Many)
-            modelBuilder.Entity<User>()
-                .HasMany<Notification>()
-                .WithOne()
+            // User - Notifications: One-to-Many
+            modelBuilder.Entity<Notification>()
+                .HasOne<User>()
+                .WithMany()
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // User - TicketHistory (One-to-Many)
-            modelBuilder.Entity<User>()
-                .HasMany<TicketHistory>()
-                .WithOne()
+            // Ticket - Notifications: One-to-Many
+            modelBuilder.Entity<Notification>()
+                .HasOne(n => n.Ticket)
+                .WithMany()
+                .HasForeignKey(n => n.TicketId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // User - TicketHistory: One-to-Many
+            modelBuilder.Entity<TicketHistory>()
+                .HasOne<User>()
+                .WithMany()
                 .HasForeignKey(h => h.ChangedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // User - AuditLogs (One-to-Many)
-            modelBuilder.Entity<User>()
-                .HasMany<AuditLog>()
-                .WithOne()
+            // User - AuditLogs: One-to-Many
+            modelBuilder.Entity<AuditLog>()
+                .HasOne<User>()
+                .WithMany()
                 .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Unique constraints
+            // User - RefreshTokens: One-to-Many
+            modelBuilder.Entity<RefreshToken>()
+                .HasOne(rt => rt.User)
+                .WithMany()
+                .HasForeignKey(rt => rt.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Unique RefreshToken Hash Index
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(rt => rt.TokenHash)
+                .IsUnique();
+
+            // Unique indexes
             modelBuilder.Entity<Product>()
                 .HasIndex(p => p.ProductCode)
                 .IsUnique();
@@ -202,9 +246,8 @@ namespace AITicket.Data.Context
                 .HasIndex(t => t.TicketNumber)
                 .IsUnique();
 
-            // Non-null provider call IDs must be unique
             modelBuilder.Entity<VoiceCall>()
-                .HasIndex(v => v.ProviderCallId)
+                .HasIndex(vc => vc.ProviderCallId)
                 .IsUnique()
                 .HasFilter("[ProviderCallId] IS NOT NULL");
         }

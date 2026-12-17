@@ -1,3 +1,4 @@
+
 using AITicket.Models.Entities;
 
 namespace AITicket.Repository.Interfaces
@@ -7,6 +8,8 @@ namespace AITicket.Repository.Interfaces
         Task<Ticket?> GetTicketWithDetailsAsync(int ticketId);
 
         Task<Ticket?> GetByTicketNumberAsync(string ticketNumber);
+
+        Task<Ticket?> GetByComplaintIdAsync(int complaintId);
 
         Task<IEnumerable<Ticket>> GetTicketsByStatusAsync(string status);
 

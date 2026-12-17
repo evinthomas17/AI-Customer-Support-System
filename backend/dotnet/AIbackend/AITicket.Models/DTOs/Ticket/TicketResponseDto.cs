@@ -1,12 +1,15 @@
+
 namespace AITicket.Models.DTOs.Ticket
 {
     public class TicketResponseDto
     {
         public int TicketId { get; set; }
 
-        public string TicketNumber { get; set; } = string.Empty;
-
         public int ComplaintId { get; set; }
+
+        public int TeamId { get; set; }
+
+        public string TicketNumber { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
 
