@@ -6,9 +6,11 @@ using AITicket.Service.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,19 +24,25 @@ namespace AITicket.Service.Implementations
         private readonly ApplicationDbContext _context;
         private readonly IConfiguration _configuration;
         private readonly IEmailService _emailService;
+        private readonly SignInManager<User> _signInManager;
+        private readonly ILogger<AuthenticationService> _logger;
 
         public AuthenticationService(
             UserManager<User> userManager,
             RoleManager<IdentityRole> roleManager,
             ApplicationDbContext context,
             IConfiguration configuration,
-            IEmailService emailService)
+            IEmailService emailService,
+            SignInManager<User> signInManager,
+            ILogger<AuthenticationService> logger)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _context = context;
             _configuration = configuration;
             _emailService = emailService;
+            _signInManager = signInManager;
+            _logger = logger;
         }
 
         // CUSTOMER REGISTRATION
@@ -112,10 +120,12 @@ namespace AITicket.Service.Implementations
                 throw new UnauthorizedAccessException(
                     "Invalid email or password.");
 
-            var passwordValid = await _userManager.CheckPasswordAsync(
-                user, dto.Password);
+            var signInResult = await _signInManager.CheckPasswordSignInAsync(
+                user,
+                dto.Password,
+                lockoutOnFailure: true);
 
-            if (!passwordValid)
+            if (!signInResult.Succeeded)
                 throw new UnauthorizedAccessException(
                     "Invalid email or password.");
 
@@ -127,23 +137,42 @@ namespace AITicket.Service.Implementations
             RefreshTokenDto dto)
         {
             var tokenHash = HashToken(dto.RefreshToken);
+            var now = DateTime.UtcNow;
 
             var storedToken = await _context.RefreshTokens
+                .AsNoTracking()
                 .Include(rt => rt.User)
                 .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash);
 
             if (storedToken == null ||
                 storedToken.IsRevoked ||
-                storedToken.ExpiresAt <= DateTime.UtcNow ||
+                storedToken.ExpiresAt <= now ||
                 !storedToken.User.IsActive)
             {
                 throw new UnauthorizedAccessException(
                     "Invalid or expired refresh token.");
             }
 
-            storedToken.RevokedAt = DateTime.UtcNow;
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
 
-            return await GenerateAuthResponseAsync(storedToken.User);
+            var tokenRevoked = await _context.RefreshTokens
+                .Where(rt => rt.RefreshTokenId == storedToken.RefreshTokenId &&
+                             rt.RevokedAt == null &&
+                             rt.ExpiresAt > now)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(rt => rt.RevokedAt, now));
+
+            if (tokenRevoked != 1)
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid or expired refresh token.");
+            }
+
+            var response = await GenerateAuthResponseAsync(storedToken.User);
+            await transaction.CommitAsync();
+
+            return response;
         }
 
         // LOGOUT
@@ -204,33 +233,43 @@ namespace AITicket.Service.Implementations
             if (user == null || !user.IsActive)
                 return;
 
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            try
+            {
+                var token = await _userManager.GeneratePasswordResetTokenAsync(user);
 
-            var frontendUrl = _configuration[
-                "PasswordReset:FrontendUrl"];
+                var frontendUrl = _configuration[
+                    "PasswordReset:FrontendUrl"];
 
-            if (string.IsNullOrWhiteSpace(frontendUrl))
-                throw new InvalidOperationException(
-                    "Password reset frontend URL is not configured.");
+                if (string.IsNullOrWhiteSpace(frontendUrl))
+                    throw new InvalidOperationException(
+                        "Password reset frontend URL is not configured.");
 
-            var resetUrl =
-                $"{frontendUrl}?email={Uri.EscapeDataString(user.Email!)}" +
-                $"&token={Uri.EscapeDataString(token)}";
+                var resetUrl =
+                    $"{frontendUrl}?email={Uri.EscapeDataString(user.Email!)}" +
+                    $"&token={Uri.EscapeDataString(token)}";
 
-            var body = $@"
-                <h2>AI Customer Support</h2>
-                <p>Hello {WebUtility.HtmlEncode(user.FullName)},</p>
-                <p>We received a request to reset your password.</p>
-                <p>
-                    <a href=""{resetUrl}"">Reset Your Password</a>
-                </p>
-                <p>If you did not request this, please ignore this email.</p>
-            ";
+                var body = $@"
+                    <h2>AI Customer Support</h2>
+                    <p>Hello {WebUtility.HtmlEncode(user.FullName)},</p>
+                    <p>We received a request to reset your password.</p>
+                    <p>
+                        <a href=""{resetUrl}"">Reset Your Password</a>
+                    </p>
+                    <p>If you did not request this, please ignore this email.</p>
+                ";
 
-            await _emailService.SendEmailAsync(
-                user.Email!,
-                "AI Customer Support - Password Reset",
-                body);
+                await _emailService.SendEmailAsync(
+                    user.Email!,
+                    "AI Customer Support - Password Reset",
+                    body);
+            }
+            catch (Exception exception) when (
+                exception is SmtpException or InvalidOperationException)
+            {
+                _logger.LogError(
+                    exception,
+                    "Could not deliver a password reset email.");
+            }
         }
 
         // RESET PASSWORD

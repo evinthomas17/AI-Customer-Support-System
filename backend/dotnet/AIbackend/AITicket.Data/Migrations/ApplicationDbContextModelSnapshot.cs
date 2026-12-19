@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217105914_AddRefreshToken";
+    public override string LastMigrationId => "20261219095256_EnforceSingleActiveTicketAssignment";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -338,13 +338,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
                     .HasColumnType("nvarchar(450)");
 
                 b.HasKey("RefreshTokenId");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -580,7 +583,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TechnicianId");
 
-                b.HasIndex("TicketId");
+                b.HasIndex("TicketId", "UnassignedAt")
+                    .IsUnique()
+                    .HasFilter("[UnassignedAt] IS NULL");
 
                 b.ToTable("TicketAssignments");
             });

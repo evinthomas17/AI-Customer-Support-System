@@ -242,6 +242,11 @@ namespace AITicket.Data.Context
                 .HasIndex(t => t.TeamName)
                 .IsUnique();
 
+            modelBuilder.Entity<TicketAssignment>()
+                .HasIndex(a => new { a.TicketId, a.UnassignedAt })
+                .IsUnique()
+                .HasFilter("[UnassignedAt] IS NULL");
+
             modelBuilder.Entity<Ticket>()
                 .HasIndex(t => t.TicketNumber)
                 .IsUnique();

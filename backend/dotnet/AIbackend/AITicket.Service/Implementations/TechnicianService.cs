@@ -10,37 +10,61 @@ namespace AITicket.Service.Implementations
     {
         private readonly ITechnicianRepository _technicianRepository;
         private readonly ITeamRepository _teamRepository;
+        private readonly ITeamHeadRepository _teamHeadRepository;
 
         public TechnicianService(
             ITechnicianRepository technicianRepository,
-            ITeamRepository teamRepository)
+            ITeamRepository teamRepository,
+            ITeamHeadRepository teamHeadRepository)
         {
             _technicianRepository = technicianRepository;
             _teamRepository = teamRepository;
+            _teamHeadRepository = teamHeadRepository;
         }
 
         public async Task<TechnicianResponseDto?> GetTechnicianByIdAsync(
-            int technicianId)
+            int technicianId,
+            string requesterUserId,
+            bool isAdmin)
         {
             var technician =
                 await _technicianRepository.GetTechnicianWithDetailsAsync(
                     technicianId);
 
-            return technician == null ? null : MapToDto(technician);
+            if (technician == null)
+                return null;
+
+            await EnsureTeamAccessAsync(
+                technician.TeamId, requesterUserId, isAdmin);
+
+            return MapToDto(technician);
         }
 
         public async Task<TechnicianResponseDto?> GetTechnicianByUserIdAsync(
-            string userId)
+            string userId,
+            string requesterUserId,
+            bool isAdmin)
         {
             var technician =
                 await _technicianRepository.GetByUserIdAsync(userId);
 
-            return technician == null ? null : MapToDto(technician);
+            if (technician == null)
+                return null;
+
+            await EnsureTeamAccessAsync(
+                technician.TeamId, requesterUserId, isAdmin);
+
+            return MapToDto(technician);
         }
 
         public async Task<IEnumerable<TechnicianResponseDto>>
-            GetTechniciansByTeamAsync(int teamId)
+            GetTechniciansByTeamAsync(
+                int teamId,
+                string requesterUserId,
+                bool isAdmin)
         {
+            await EnsureTeamAccessAsync(teamId, requesterUserId, isAdmin);
+
             var technicians =
                 await _technicianRepository.GetTechniciansByTeamAsync(teamId);
 
@@ -48,12 +72,41 @@ namespace AITicket.Service.Implementations
         }
 
         public async Task<IEnumerable<TechnicianResponseDto>>
-            GetAvailableTechniciansAsync(int teamId)
+            GetAvailableTechniciansAsync(
+                int teamId,
+                string requesterUserId,
+                bool isAdmin)
         {
+            await EnsureTeamAccessAsync(teamId, requesterUserId, isAdmin);
+
             var technicians =
                 await _technicianRepository.GetAvailableTechniciansAsync(teamId);
 
             return technicians.Select(MapToDto);
+        }
+
+        private async Task EnsureTeamAccessAsync(
+            int teamId,
+            string requesterUserId,
+            bool isAdmin)
+        {
+            if (isAdmin)
+                return;
+
+            var teamHead = await _teamHeadRepository
+                .GetByUserIdAsync(requesterUserId);
+
+            if (teamHead?.TeamId == teamId)
+                return;
+
+            var technician = await _technicianRepository
+                .GetByUserIdAsync(requesterUserId);
+
+            if (technician?.TeamId == teamId)
+                return;
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to view technicians for this team.");
         }
 
         public async Task<TechnicianResponseDto?> UpdateTechnicianAsync(

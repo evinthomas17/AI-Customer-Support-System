@@ -17,9 +17,19 @@ namespace AITicket.Service.Interfaces
             TicketAssignmentRequestDto dto);
 
         Task<IEnumerable<TicketAssignmentResponseDto>>
-            GetTicketAssignmentsAsync(int ticketId);
+            GetTicketAssignmentsAsync(
+                int ticketId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead,
+                bool isTechnician);
 
         Task<IEnumerable<TicketAssignmentResponseDto>>
-            GetTechnicianAssignmentsAsync(int technicianId);
+            GetTechnicianAssignmentsAsync(
+                int technicianId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead,
+                bool isTechnician);
     }
 }

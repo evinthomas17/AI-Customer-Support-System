@@ -1,4 +1,5 @@
 ﻿
+using System.Security.Claims;
 using AITicket.Models.DTOs.VoiceCalls;
 using AITicket.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -18,15 +19,26 @@ namespace AITicket.API.Controllers
             _voiceCallService = voiceCallService;
         }
 
+        private string GetCurrentUserId()
+        {
+            return User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException(
+                    "Authenticated user ID was not found.");
+        }
+
         // Create a new voice call record.
         [HttpPost]
+        [Authorize(Roles = "Admin,Customer")]
         public async Task<IActionResult> CreateVoiceCall(
             [FromBody] CreateVoiceCallDto dto)
         {
             try
             {
                 var result = await _voiceCallService
-                    .CreateVoiceCallAsync(dto);
+                    .CreateVoiceCallAsync(
+                        dto,
+                        GetCurrentUserId(),
+                        User.IsInRole("Admin"));
 
                 return CreatedAtAction(
                     nameof(GetVoiceCallWithMessages),
@@ -45,10 +57,15 @@ namespace AITicket.API.Controllers
             {
                 return Conflict(new { message = ex.Message });
             }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
 
         // Update voice call status and recording details.
         [HttpPut("{voiceCallId:int}")]
+        [Authorize(Roles = "Admin,Customer")]
         public async Task<IActionResult> UpdateVoiceCall(
             int voiceCallId,
             [FromBody] UpdateVoiceCallDto dto)
@@ -56,7 +73,11 @@ namespace AITicket.API.Controllers
             try
             {
                 var result = await _voiceCallService
-                    .UpdateVoiceCallAsync(voiceCallId, dto);
+                    .UpdateVoiceCallAsync(
+                        voiceCallId,
+                        dto,
+                        GetCurrentUserId(),
+                        User.IsInRole("Admin"));
 
                 return Ok(result);
             }
@@ -68,17 +89,25 @@ namespace AITicket.API.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
 
         // Retrieve voice call by provider call ID.
         [HttpGet("provider/{providerCallId}")]
+        [Authorize(Roles = "Admin,Customer")]
         public async Task<IActionResult> GetByProviderCallId(
             string providerCallId)
         {
             try
             {
                 var result = await _voiceCallService
-                    .GetByProviderCallIdAsync(providerCallId);
+                    .GetByProviderCallIdAsync(
+                        providerCallId,
+                        GetCurrentUserId(),
+                        User.IsInRole("Admin"));
 
                 return Ok(result);
             }
@@ -90,17 +119,25 @@ namespace AITicket.API.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
 
         // Retrieve all voice calls associated with a complaint.
         [HttpGet("complaint/{complaintId:int}")]
+        [Authorize(Roles = "Admin,Customer")]
         public async Task<IActionResult> GetComplaintVoiceCalls(
             int complaintId)
         {
             try
             {
                 var result = await _voiceCallService
-                    .GetComplaintVoiceCallsAsync(complaintId);
+                    .GetComplaintVoiceCallsAsync(
+                        complaintId,
+                        GetCurrentUserId(),
+                        User.IsInRole("Admin"));
 
                 return Ok(result);
             }
@@ -112,17 +149,25 @@ namespace AITicket.API.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
 
         // Retrieve voice call with conversation messages.
         [HttpGet("{voiceCallId:int}/messages")]
+        [Authorize(Roles = "Admin,Customer")]
         public async Task<IActionResult> GetVoiceCallWithMessages(
             int voiceCallId)
         {
             try
             {
                 var result = await _voiceCallService
-                    .GetVoiceCallWithMessagesAsync(voiceCallId);
+                    .GetVoiceCallWithMessagesAsync(
+                        voiceCallId,
+                        GetCurrentUserId(),
+                        User.IsInRole("Admin"));
 
                 return Ok(result);
             }
@@ -133,6 +178,10 @@ namespace AITicket.API.Controllers
             catch (ArgumentException ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
         }
     }

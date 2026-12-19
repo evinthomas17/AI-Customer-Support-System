@@ -13,6 +13,8 @@ namespace AITicket.Repository.Interfaces
 
         Task<IEnumerable<Ticket>> GetTicketsByStatusAsync(string status);
 
+        Task<IEnumerable<Ticket>> GetCustomerTicketsAsync(string customerUserId);
+
         Task<IEnumerable<Ticket>> GetTeamTicketsAsync(int teamId);
 
         Task<IEnumerable<Ticket>> GetTechnicianTicketsAsync(int technicianId);

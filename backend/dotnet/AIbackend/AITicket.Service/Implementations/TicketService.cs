@@ -11,17 +11,23 @@ namespace AITicket.Service.Implementations
         private readonly ITicketRepository _ticketRepository;
         private readonly IComplaintRepository _complaintRepository;
         private readonly ITeamRepository _teamRepository;
+        private readonly ITeamHeadRepository _teamHeadRepository;
+        private readonly ITechnicianRepository _technicianRepository;
         private readonly IGenericRepository<TicketHistory> _historyRepository;
 
         public TicketService(
             ITicketRepository ticketRepository,
             IComplaintRepository complaintRepository,
             ITeamRepository teamRepository,
+            ITeamHeadRepository teamHeadRepository,
+            ITechnicianRepository technicianRepository,
             IGenericRepository<TicketHistory> historyRepository)
         {
             _ticketRepository = ticketRepository;
             _complaintRepository = complaintRepository;
             _teamRepository = teamRepository;
+            _teamHeadRepository = teamHeadRepository;
+            _technicianRepository = technicianRepository;
             _historyRepository = historyRepository;
         }
 
@@ -110,12 +116,37 @@ namespace AITicket.Service.Implementations
         }
 
         public async Task<TicketResponseDto?> GetTicketByIdAsync(
-            int ticketId)
+            int ticketId,
+            string requesterUserId,
+            bool isAdmin,
+            bool isTeamHead,
+            bool isTechnician,
+            bool isCustomer)
         {
             var ticket = await _ticketRepository
                 .GetTicketWithDetailsAsync(ticketId);
 
-            return ticket == null ? null : MapToDto(ticket);
+            if (ticket == null)
+                return null;
+
+            await EnsureTicketReadAccessAsync(
+                ticket,
+                requesterUserId,
+                isAdmin,
+                isTeamHead,
+                isTechnician,
+                isCustomer);
+
+            return MapToDto(ticket);
+        }
+
+        public async Task<IEnumerable<TicketResponseDto>>
+            GetCustomerTicketsAsync(string customerUserId)
+        {
+            var tickets = await _ticketRepository
+                .GetCustomerTicketsAsync(customerUserId);
+
+            return tickets.Select(MapToDto);
         }
 
         public async Task<IEnumerable<TicketResponseDto>>
@@ -128,8 +159,24 @@ namespace AITicket.Service.Implementations
         }
 
         public async Task<IEnumerable<TicketResponseDto>>
-            GetTeamTicketsAsync(int teamId)
+            GetTeamTicketsAsync(
+                int teamId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead)
         {
+            if (!isAdmin)
+            {
+                var teamHead = await _teamHeadRepository
+                    .GetByUserIdAsync(requesterUserId);
+
+                if (!isTeamHead || teamHead?.TeamId != teamId)
+                {
+                    throw new UnauthorizedAccessException(
+                        "You can only view tickets for your own team.");
+                }
+            }
+
             var tickets = await _ticketRepository
                 .GetTeamTicketsAsync(teamId);
 
@@ -137,8 +184,50 @@ namespace AITicket.Service.Implementations
         }
 
         public async Task<IEnumerable<TicketResponseDto>>
-            GetTechnicianTicketsAsync(int technicianId)
+            GetTechnicianTicketsAsync(
+                int technicianId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead,
+                bool isTechnician)
         {
+            var technician = await _technicianRepository
+                .GetTechnicianWithDetailsAsync(technicianId);
+
+            if (technician == null)
+                throw new KeyNotFoundException("Technician not found.");
+
+            if (!isAdmin)
+            {
+                if (isTeamHead)
+                {
+                    var teamHead = await _teamHeadRepository
+                        .GetByUserIdAsync(requesterUserId);
+
+                    if (teamHead?.TeamId != technician.TeamId)
+                    {
+                        throw new UnauthorizedAccessException(
+                            "You can only view tickets for technicians in your team.");
+                    }
+                }
+                else if (isTechnician)
+                {
+                    var requester = await _technicianRepository
+                        .GetByUserIdAsync(requesterUserId);
+
+                    if (requester?.TechnicianId != technicianId)
+                    {
+                        throw new UnauthorizedAccessException(
+                            "You can only view your own assigned tickets.");
+                    }
+                }
+                else
+                {
+                    throw new UnauthorizedAccessException(
+                        "You are not authorized to view technician tickets.");
+                }
+            }
+
             var tickets = await _ticketRepository
                 .GetTechnicianTicketsAsync(technicianId);
 
@@ -149,6 +238,9 @@ namespace AITicket.Service.Implementations
         public async Task<bool> UpdateTicketStatusAsync(
             int ticketId,
             string changedByUserId,
+            bool isAdmin,
+            bool isTeamHead,
+            bool isTechnician,
             UpdateTicketStatusDto dto)
         {
             var ticket = await _ticketRepository
@@ -165,6 +257,32 @@ namespace AITicket.Service.Implementations
             {
                 throw new InvalidOperationException(
                     "A new ticket status is required.");
+            }
+
+            if (!isAdmin)
+            {
+                if (isTeamHead || !isTechnician)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Only the assigned Technician or an Admin can update this ticket status.");
+                }
+
+                var technician = await _technicianRepository
+                    .GetByUserIdAsync(changedByUserId);
+
+                if (technician == null || !ticket.Assignments.Any(a =>
+                    a.TechnicianId == technician.TechnicianId &&
+                    a.UnassignedAt == null))
+                {
+                    throw new UnauthorizedAccessException(
+                        "Only the Technician currently assigned to this ticket can update it.");
+                }
+
+                if (ticket.Status != "Assigned" || newStatus != "InProgress")
+                {
+                    throw new InvalidOperationException(
+                        "Technicians can only start an assigned ticket here. Submit solutions through the solution review workflow.");
+                }
             }
 
             if (!IsValidStatusTransition(ticket.Status, newStatus))
@@ -209,6 +327,50 @@ namespace AITicket.Service.Implementations
             await _historyRepository.SaveChangesAsync();
 
             return true;
+        }
+
+        private async Task EnsureTicketReadAccessAsync(
+            Ticket ticket,
+            string requesterUserId,
+            bool isAdmin,
+            bool isTeamHead,
+            bool isTechnician,
+            bool isCustomer)
+        {
+            if (isAdmin)
+                return;
+
+            if (isTeamHead)
+            {
+                var teamHead = await _teamHeadRepository
+                    .GetByUserIdAsync(requesterUserId);
+
+                if (teamHead?.TeamId == ticket.TeamId)
+                    return;
+            }
+            else if (isTechnician)
+            {
+                var technician = await _technicianRepository
+                    .GetByUserIdAsync(requesterUserId);
+
+                if (technician != null && ticket.Assignments.Any(a =>
+                    a.TechnicianId == technician.TechnicianId &&
+                    a.UnassignedAt == null))
+                {
+                    return;
+                }
+            }
+            else if (isCustomer)
+            {
+                var complaint = await _complaintRepository
+                    .GetComplaintWithDetailsAsync(ticket.ComplaintId);
+
+                if (complaint?.Customer?.UserId == requesterUserId)
+                    return;
+            }
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to view this ticket.");
         }
 
         private static bool IsValidStatusTransition(

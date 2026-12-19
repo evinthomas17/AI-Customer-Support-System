@@ -5,10 +5,14 @@ namespace AITicket.Models.DTOs.Product
     public class CreateProductDto
     {
         [Required]
+        [RegularExpression(@".*\S.*",
+            ErrorMessage = "Product name cannot contain only whitespace.")]
         [StringLength(100)]
         public string ProductName { get; set; } = string.Empty;
 
         [Required]
+        [RegularExpression(@".*\S.*",
+            ErrorMessage = "Product code cannot contain only whitespace.")]
         [StringLength(50)]
         public string ProductCode { get; set; } = string.Empty;
 

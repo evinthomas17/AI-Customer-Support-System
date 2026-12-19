@@ -5,13 +5,25 @@ namespace AITicket.Service.Interfaces
 {
     public interface ITechnicianService
     {
-        Task<TechnicianResponseDto?> GetTechnicianByIdAsync(int technicianId);
+        Task<TechnicianResponseDto?> GetTechnicianByIdAsync(
+            int technicianId,
+            string requesterUserId,
+            bool isAdmin);
 
-        Task<TechnicianResponseDto?> GetTechnicianByUserIdAsync(string userId);
+        Task<TechnicianResponseDto?> GetTechnicianByUserIdAsync(
+            string userId,
+            string requesterUserId,
+            bool isAdmin);
 
-        Task<IEnumerable<TechnicianResponseDto>> GetTechniciansByTeamAsync(int teamId);
+        Task<IEnumerable<TechnicianResponseDto>> GetTechniciansByTeamAsync(
+            int teamId,
+            string requesterUserId,
+            bool isAdmin);
 
-        Task<IEnumerable<TechnicianResponseDto>> GetAvailableTechniciansAsync(int teamId);
+        Task<IEnumerable<TechnicianResponseDto>> GetAvailableTechniciansAsync(
+            int teamId,
+            string requesterUserId,
+            bool isAdmin);
 
         Task<TechnicianResponseDto?> UpdateTechnicianAsync(
             int technicianId,

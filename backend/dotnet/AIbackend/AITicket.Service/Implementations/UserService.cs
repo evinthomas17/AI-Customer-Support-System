@@ -3,44 +3,57 @@ using AITicket.Models.DTOs.User;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
 using AITicket.Service.Interfaces;
+using Microsoft.AspNetCore.Identity;
 
 namespace AITicket.Service.Implementations
 {
     public class UserService : IUserService
     {
         private readonly IUserRepository _userRepository;
+        private readonly UserManager<User> _userManager;
 
-        public UserService(IUserRepository userRepository)
+        public UserService(
+            IUserRepository userRepository,
+            UserManager<User> userManager)
         {
             _userRepository = userRepository;
+            _userManager = userManager;
         }
 
         public async Task<UserResponseDto?> GetUserByIdAsync(string userId)
         {
             var user = await _userRepository.GetByIdAsync(userId);
 
-            return user == null ? null : MapToDto(user);
+            return user == null ? null : await MapToDtoAsync(user);
         }
 
         public async Task<UserResponseDto?> GetUserByEmailAsync(string email)
         {
             var user = await _userRepository.GetByEmailAsync(email);
 
-            return user == null ? null : MapToDto(user);
+            return user == null ? null : await MapToDtoAsync(user);
         }
 
         public async Task<IEnumerable<UserResponseDto>> GetAllUsersAsync()
         {
             var users = await _userRepository.GetAllUsersAsync();
+            var userDtos = new List<UserResponseDto>();
 
-            return users.Select(MapToDto);
+            foreach (var user in users)
+                userDtos.Add(await MapToDtoAsync(user));
+
+            return userDtos;
         }
 
         public async Task<IEnumerable<UserResponseDto>> GetActiveUsersAsync()
         {
             var users = await _userRepository.GetActiveUsersAsync();
+            var userDtos = new List<UserResponseDto>();
 
-            return users.Select(MapToDto);
+            foreach (var user in users)
+                userDtos.Add(await MapToDtoAsync(user));
+
+            return userDtos;
         }
 
         public async Task<UserResponseDto?> UpdateUserAsync(
@@ -61,7 +74,7 @@ namespace AITicket.Service.Implementations
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();
 
-            return MapToDto(user);
+            return await MapToDtoAsync(user);
         }
 
         public async Task<bool> UpdateUserStatusAsync(
@@ -84,14 +97,17 @@ namespace AITicket.Service.Implementations
             return true;
         }
 
-        private static UserResponseDto MapToDto(User user)
+        private async Task<UserResponseDto> MapToDtoAsync(User user)
         {
+            var roles = await _userManager.GetRolesAsync(user);
+
             return new UserResponseDto
             {
                 UserId = user.Id,
                 FullName = user.FullName,
                 Email = user.Email ?? string.Empty,
                 PhoneNumber = user.PhoneNumber,
+                Role = roles.FirstOrDefault() ?? string.Empty,
                 IsActive = user.IsActive,
                 CreatedAt = user.CreatedAt
             };

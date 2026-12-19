@@ -22,7 +22,9 @@ namespace AITicket.Service.Implementations
 
         // Create a new voice call record.
         public async Task<VoiceCallResponseDto> CreateVoiceCallAsync(
-            CreateVoiceCallDto dto)
+            CreateVoiceCallDto dto,
+            string requesterUserId,
+            bool isAdmin)
         {
             if (dto == null)
                 throw new ArgumentNullException(nameof(dto));
@@ -37,10 +39,12 @@ namespace AITicket.Service.Implementations
                 throw new ArgumentException("Call status is required.");
 
             var complaint = await _complaintRepository
-                .GetByIdAsync(dto.ComplaintId);
+                .GetComplaintWithDetailsAsync(dto.ComplaintId);
 
             if (complaint == null)
                 throw new KeyNotFoundException("Complaint not found.");
+
+            EnsureComplaintAccess(complaint, requesterUserId, isAdmin);
 
             if (!string.IsNullOrWhiteSpace(dto.ProviderCallId))
             {
@@ -72,7 +76,9 @@ namespace AITicket.Service.Implementations
         // Update voice call status, end time and recording URL.
         public async Task<VoiceCallResponseDto> UpdateVoiceCallAsync(
             int voiceCallId,
-            UpdateVoiceCallDto dto)
+            UpdateVoiceCallDto dto,
+            string requesterUserId,
+            bool isAdmin)
         {
             if (dto == null)
                 throw new ArgumentNullException(nameof(dto));
@@ -88,6 +94,9 @@ namespace AITicket.Service.Implementations
 
             if (voiceCall == null)
                 throw new KeyNotFoundException("Voice call not found.");
+
+            await EnsureComplaintAccessAsync(
+                voiceCall.ComplaintId, requesterUserId, isAdmin);
 
             if (dto.EndedAt.HasValue &&
                 dto.EndedAt.Value < voiceCall.StartedAt)
@@ -109,7 +118,9 @@ namespace AITicket.Service.Implementations
 
         // Retrieve a voice call using its provider call ID.
         public async Task<VoiceCallResponseDto> GetByProviderCallIdAsync(
-            string providerCallId)
+            string providerCallId,
+            string requesterUserId,
+            bool isAdmin)
         {
             if (string.IsNullOrWhiteSpace(providerCallId))
                 throw new ArgumentException("Provider call ID is required.");
@@ -120,21 +131,29 @@ namespace AITicket.Service.Implementations
             if (voiceCall == null)
                 throw new KeyNotFoundException("Voice call not found.");
 
+            await EnsureComplaintAccessAsync(
+                voiceCall.ComplaintId, requesterUserId, isAdmin);
+
             return MapToDto(voiceCall);
         }
 
         // Retrieve all voice calls associated with a complaint.
         public async Task<IEnumerable<VoiceCallResponseDto>>
-            GetComplaintVoiceCallsAsync(int complaintId)
+            GetComplaintVoiceCallsAsync(
+                int complaintId,
+                string requesterUserId,
+                bool isAdmin)
         {
             if (complaintId <= 0)
                 throw new ArgumentException("Invalid complaint ID.");
 
             var complaint = await _complaintRepository
-                .GetByIdAsync(complaintId);
+                .GetComplaintWithDetailsAsync(complaintId);
 
             if (complaint == null)
                 throw new KeyNotFoundException("Complaint not found.");
+
+            EnsureComplaintAccess(complaint, requesterUserId, isAdmin);
 
             var voiceCalls = await _voiceCallRepository
                 .GetComplaintVoiceCallsAsync(complaintId);
@@ -144,7 +163,10 @@ namespace AITicket.Service.Implementations
 
         // Retrieve a voice call together with its conversation messages.
         public async Task<VoiceCallResponseDto>
-            GetVoiceCallWithMessagesAsync(int voiceCallId)
+            GetVoiceCallWithMessagesAsync(
+                int voiceCallId,
+                string requesterUserId,
+                bool isAdmin)
         {
             if (voiceCallId <= 0)
                 throw new ArgumentException("Invalid voice call ID.");
@@ -155,7 +177,36 @@ namespace AITicket.Service.Implementations
             if (voiceCall == null)
                 throw new KeyNotFoundException("Voice call not found.");
 
+            await EnsureComplaintAccessAsync(
+                voiceCall.ComplaintId, requesterUserId, isAdmin);
+
             return MapToDto(voiceCall);
+        }
+
+        private async Task EnsureComplaintAccessAsync(
+            int complaintId,
+            string requesterUserId,
+            bool isAdmin)
+        {
+            var complaint = await _complaintRepository
+                .GetComplaintWithDetailsAsync(complaintId);
+
+            if (complaint == null)
+                throw new KeyNotFoundException("Complaint not found.");
+
+            EnsureComplaintAccess(complaint, requesterUserId, isAdmin);
+        }
+
+        private static void EnsureComplaintAccess(
+            Complaint complaint,
+            string requesterUserId,
+            bool isAdmin)
+        {
+            if (!isAdmin && complaint.Customer?.UserId != requesterUserId)
+            {
+                throw new UnauthorizedAccessException(
+                    "You are not authorized to access voice calls for this complaint.");
+            }
         }
 
         // Map VoiceCall entity to response DTO.

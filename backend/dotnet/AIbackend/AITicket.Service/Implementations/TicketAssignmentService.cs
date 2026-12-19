@@ -363,7 +363,12 @@ namespace AITicket.Service.Implementations
 
         // Retrieve assignment history for a ticket.
         public async Task<IEnumerable<TicketAssignmentResponseDto>>
-            GetTicketAssignmentsAsync(int ticketId)
+            GetTicketAssignmentsAsync(
+                int ticketId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead,
+                bool isTechnician)
         {
             var ticket = await _ticketRepository.GetByIdAsync(ticketId);
 
@@ -371,6 +376,13 @@ namespace AITicket.Service.Implementations
             {
                 throw new KeyNotFoundException("Ticket not found.");
             }
+
+            await EnsureTicketAssignmentHistoryAccessAsync(
+                ticket,
+                requesterUserId,
+                isAdmin,
+                isTeamHead,
+                isTechnician);
 
             var assignments = await _assignmentRepository
                 .GetTicketAssignmentsAsync(ticketId);
@@ -380,7 +392,12 @@ namespace AITicket.Service.Implementations
 
         // Retrieve assignment history for a technician.
         public async Task<IEnumerable<TicketAssignmentResponseDto>>
-            GetTechnicianAssignmentsAsync(int technicianId)
+            GetTechnicianAssignmentsAsync(
+                int technicianId,
+                string requesterUserId,
+                bool isAdmin,
+                bool isTeamHead,
+                bool isTechnician)
         {
             var technician = await _technicianRepository
                 .GetTechnicianWithDetailsAsync(technicianId);
@@ -390,10 +407,78 @@ namespace AITicket.Service.Implementations
                 throw new KeyNotFoundException("Technician not found.");
             }
 
+            if (!isAdmin)
+            {
+                if (isTeamHead)
+                {
+                    var teamHead = await _teamHeadRepository
+                        .GetByUserIdAsync(requesterUserId);
+
+                    if (teamHead?.TeamId != technician.TeamId)
+                    {
+                        throw new UnauthorizedAccessException(
+                            "You cannot view assignment history for technicians outside your team.");
+                    }
+                }
+                else if (isTechnician)
+                {
+                    var requester = await _technicianRepository
+                        .GetByUserIdAsync(requesterUserId);
+
+                    if (requester?.TechnicianId != technicianId)
+                    {
+                        throw new UnauthorizedAccessException(
+                            "You can only view your own assignment history.");
+                    }
+                }
+                else
+                {
+                    throw new UnauthorizedAccessException(
+                        "You are not authorized to view technician assignment history.");
+                }
+            }
+
             var assignments = await _assignmentRepository
                 .GetTechnicianAssignmentsAsync(technicianId);
 
             return assignments.Select(MapAssignmentToDto);
+        }
+
+        private async Task EnsureTicketAssignmentHistoryAccessAsync(
+            Ticket ticket,
+            string requesterUserId,
+            bool isAdmin,
+            bool isTeamHead,
+            bool isTechnician)
+        {
+            if (isAdmin)
+                return;
+
+            if (isTeamHead)
+            {
+                var teamHead = await _teamHeadRepository
+                    .GetByUserIdAsync(requesterUserId);
+
+                if (teamHead?.TeamId == ticket.TeamId)
+                    return;
+            }
+            else if (isTechnician)
+            {
+                var technician = await _technicianRepository
+                    .GetByUserIdAsync(requesterUserId);
+
+                if (technician != null)
+                {
+                    var activeAssignment = await _assignmentRepository
+                        .GetActiveAssignmentAsync(ticket.TicketId);
+
+                    if (activeAssignment?.TechnicianId == technician.TechnicianId)
+                        return;
+                }
+            }
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to view assignment history for this ticket.");
         }
 
         private static TicketAssignmentResponseDto MapAssignmentToDto(

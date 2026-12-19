@@ -99,5 +99,24 @@ namespace AITicket.Repository.Implementations
                 .AsSplitQuery()
                 .ToListAsync();
         }
+
+        public async Task<IEnumerable<Ticket>> GetCustomerTicketsAsync(
+            string customerUserId)
+        {
+            return await _context.Tickets
+                .Where(t => t.Complaint.Customer.UserId == customerUserId)
+                .Include(t => t.Team)
+                .Include(t => t.Assignments)
+                    .ThenInclude(a => a.Technician)
+                        .ThenInclude(t => t.User)
+                .Include(t => t.Assignments)
+                    .ThenInclude(a => a.AssignedByTeamHead)
+                        .ThenInclude(th => th.User)
+                .Include(t => t.TicketHistories)
+                .Include(t => t.Complaint)
+                    .ThenInclude(c => c.ComplaintSummary)
+                .AsSplitQuery()
+                .ToListAsync();
+        }
     }
 }
