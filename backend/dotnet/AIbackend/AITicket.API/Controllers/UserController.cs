@@ -1,5 +1,4 @@
-﻿
-using AITicket.Models.DTOs.User;
+﻿using AITicket.Models.DTOs.User;
 using AITicket.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +15,31 @@ namespace AITicket.API.Controllers
         public UserController(IUserService userService)
         {
             _userService = userService;
+        }
+
+        [HttpPost("staff")]
+        public async Task<IActionResult> CreateStaffUser(
+            [FromBody] CreateStaffDto dto)
+        {
+            try
+            {
+                var result = await _userService.CreateStaffUserAsync(dto);
+
+                return StatusCode(
+                    StatusCodes.Status201Created, result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
         }
 
         [HttpGet]
@@ -72,12 +96,16 @@ namespace AITicket.API.Controllers
             string userId,
             [FromBody] UpdateUserStatusDto dto)
         {
-            var result = await _userService.UpdateUserStatusAsync(userId, dto);
+            var result = await _userService.UpdateUserStatusAsync(
+                userId, dto);
 
             if (!result)
                 return NotFound(new { message = "User not found." });
 
-            return Ok(new { message = "User status updated successfully." });
+            return Ok(new
+            {
+                message = "User status updated successfully."
+            });
         }
     }
 }

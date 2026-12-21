@@ -19,5 +19,8 @@ namespace AITicket.Service.Interfaces
         Task<bool> UpdateUserStatusAsync(
             string userId,
             UpdateUserStatusDto dto);
+
+        Task<UserResponseDto> CreateStaffUserAsync(
+            CreateStaffDto dto);
     }
 }

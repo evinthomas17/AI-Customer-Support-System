@@ -1,4 +1,4 @@
-
+using AITicket.Models.DTOs.TeamHead;
 using AITicket.Models.DTOs.User;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
@@ -11,13 +11,97 @@ namespace AITicket.Service.Implementations
     {
         private readonly IUserRepository _userRepository;
         private readonly UserManager<User> _userManager;
+        private readonly ITeamHeadService _teamHeadService;
+        private readonly ITechnicianService _technicianService;
 
         public UserService(
             IUserRepository userRepository,
-            UserManager<User> userManager)
+            UserManager<User> userManager,
+            ITeamHeadService teamHeadService,
+            ITechnicianService technicianService)
         {
             _userRepository = userRepository;
             _userManager = userManager;
+            _teamHeadService = teamHeadService;
+            _technicianService = technicianService;
+        }
+
+        public async Task<UserResponseDto> CreateStaffUserAsync(
+            CreateStaffDto dto)
+        {
+            var role = dto.Role?.Trim();
+
+            if (role != "TeamHead" && role != "Technician")
+                throw new ArgumentException(
+                    "Role must be either TeamHead or Technician.");
+
+            if (!dto.TeamId.HasValue || dto.TeamId.Value <= 0)
+                throw new ArgumentException(
+                    "A valid TeamId is required.");
+
+            if (await _userManager.FindByEmailAsync(dto.Email) != null)
+                throw new InvalidOperationException(
+                    "An account with this email already exists.");
+
+            var user = new User
+            {
+                UserName = dto.Email,
+                Email = dto.Email,
+                FullName = dto.FullName,
+                PhoneNumber = dto.PhoneNumber,
+                IsActive = true,
+                EmailConfirmed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var createResult = await _userManager.CreateAsync(
+                user, dto.Password);
+
+            if (!createResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ",
+                        createResult.Errors.Select(e => e.Description)));
+            }
+
+            var roleResult = await _userManager.AddToRoleAsync(user, role);
+
+            if (!roleResult.Succeeded)
+            {
+                await _userManager.DeleteAsync(user);
+
+                throw new InvalidOperationException(
+                    string.Join("; ",
+                        roleResult.Errors.Select(e => e.Description)));
+            }
+
+            try
+            {
+                if (role == "TeamHead")
+                {
+                    await _teamHeadService.CreateTeamHeadAsync(
+                        new CreateTeamHeadDto
+                        {
+                            UserId = user.Id,
+                            TeamId = dto.TeamId.Value
+                        });
+                }
+                else
+                {
+                    await _technicianService.CreateTechnicianAsync(
+                        user.Id,
+                        dto.TeamId.Value,
+                        dto.Specialization);
+                }
+            }
+            catch
+            {
+                // Remove the newly created account if profile creation fails.
+                await _userManager.DeleteAsync(user);
+                throw;
+            }
+
+            return await MapToDtoAsync(user);
         }
 
         public async Task<UserResponseDto?> GetUserByIdAsync(string userId)
@@ -63,9 +147,7 @@ namespace AITicket.Service.Implementations
             var user = await _userRepository.GetByIdAsync(userId);
 
             if (user == null)
-            {
                 return null;
-            }
 
             user.FullName = dto.FullName;
             user.PhoneNumber = dto.PhoneNumber;
@@ -84,9 +166,7 @@ namespace AITicket.Service.Implementations
             var user = await _userRepository.GetByIdAsync(userId);
 
             if (user == null)
-            {
                 return false;
-            }
 
             user.IsActive = dto.IsActive;
             user.UpdatedAt = DateTime.UtcNow;

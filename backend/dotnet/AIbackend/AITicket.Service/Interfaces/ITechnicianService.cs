@@ -1,10 +1,14 @@
-
 using AITicket.Models.DTOs.Technicians;
 
 namespace AITicket.Service.Interfaces
 {
     public interface ITechnicianService
     {
+        Task<TechnicianResponseDto> CreateTechnicianAsync(
+            string userId,
+            int teamId,
+            string? specialization);
+
         Task<TechnicianResponseDto?> GetTechnicianByIdAsync(
             int technicianId,
             string requesterUserId,

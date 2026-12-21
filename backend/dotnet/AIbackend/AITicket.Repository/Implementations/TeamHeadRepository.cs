@@ -1,3 +1,4 @@
+
 using AITicket.Data.Context;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
@@ -21,7 +22,8 @@ namespace AITicket.Repository.Implementations
                 .FirstOrDefaultAsync(h => h.UserId == userId);
         }
 
-        public async Task<TeamHead?> GetTeamHeadWithDetailsAsync(int teamHeadId)
+        public async Task<TeamHead?> GetTeamHeadWithDetailsAsync(
+            int teamHeadId)
         {
             return await _dbSet
                 .Include(h => h.User)
@@ -35,6 +37,7 @@ namespace AITicket.Repository.Implementations
         {
             return await _dbSet
                 .Include(h => h.User)
+                .Include(h => h.Team)
                 .FirstOrDefaultAsync(h => h.TeamId == teamId);
         }
     }
