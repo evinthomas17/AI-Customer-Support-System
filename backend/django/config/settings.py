@@ -17,6 +17,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
+DOTNET_DJANGO_SHARED_SECRET = os.getenv("DOTNET_DJANGO_SHARED_SECRET", "")
 
 # --------------------------------------------------
 # SECURITY SETTINGS
@@ -215,10 +216,12 @@ REST_FRAMEWORK = {
 # --------------------------------------------------
 # OLLAMA CONFIGURATION
 # --------------------------------------------------
-
 OLLAMA_URL = os.getenv('OLLAMA_URL')
-
 OLLAMA_MODEL = os.getenv('OLLAMA_MODEL')
+
+# Groq Configuration
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-20b')
 
 
 # --------------------------------------------------
@@ -239,3 +242,13 @@ TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
 TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
 
 TWILIO_PHONE_NUMBER = os.getenv('TWILIO_PHONE_NUMBER')
+
+
+# Exotel Configuration
+EXOTEL_ACCOUNT_SID = os.getenv('EXOTEL_ACCOUNT_SID')
+EXOTEL_API_KEY = os.getenv('EXOTEL_API_KEY')
+EXOTEL_API_TOKEN = os.getenv('EXOTEL_API_TOKEN')
+EXOTEL_CALLER_ID = os.getenv('EXOTEL_CALLER_ID')
+EXOTEL_HOST = os.getenv('EXOTEL_HOST', 'api.in.exotel.com')
+EXOTEL_STREAM_URL = os.getenv('EXOTEL_STREAM_URL')
+EXOTEL_STATUS_CALLBACK_URL = os.getenv('EXOTEL_STATUS_CALLBACK_URL')

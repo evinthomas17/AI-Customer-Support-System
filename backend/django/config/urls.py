@@ -15,7 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import path,include
 from rest_framework.response import Response
 from rest_framework.decorators import api_view
 
@@ -32,4 +32,6 @@ def api_root(request):
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/', api_root, name='api-v1-root'),
+    path('api/v1/integrations/',include('integrations.urls')),
+    path('api/v1/conversations/',include('conversations.urls')),
 ]
