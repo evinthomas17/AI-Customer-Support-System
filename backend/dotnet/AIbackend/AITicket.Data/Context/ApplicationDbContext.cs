@@ -47,6 +47,8 @@ namespace AITicket.Data.Context
 
         public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
+        public DbSet<IntegrationOutbox> IntegrationOutbox { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -255,6 +257,11 @@ namespace AITicket.Data.Context
                 .HasIndex(vc => vc.ProviderCallId)
                 .IsUnique()
                 .HasFilter("[ProviderCallId] IS NOT NULL");
+
+            // Integration Outbox - Unique event identifier
+            modelBuilder.Entity<IntegrationOutbox>()
+                .HasIndex(o => o.ExternalEventId)
+                .IsUnique();
         }
     }
 }

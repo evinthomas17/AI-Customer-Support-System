@@ -1,6 +1,8 @@
 
 using System.Text;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http;
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -8,9 +10,13 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 using Scalar.AspNetCore;
 
 using AITicket.API.Filters;
+using AITicket.API.Data;
 using AITicket.Data.Context;
 using AITicket.Models.Entities;
 
@@ -19,8 +25,6 @@ using AITicket.Repository.Implementations;
 
 using AITicket.Service.Interfaces;
 using AITicket.Service.Implementations;
-
-using AITicket.API.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -193,7 +197,6 @@ builder.Services.AddControllers(options =>
 
 builder.Services.AddOpenApi(options =>
 {
-    // Register JWT Bearer security scheme
     options.AddDocumentTransformer((document, context, cancellationToken) =>
     {
         document.Components ??= new OpenApiComponents();
@@ -213,7 +216,6 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 
-    // Apply JWT security only to endpoints requiring authorization
     options.AddOperationTransformer((operation, context, cancellationToken) =>
     {
         var metadata =
@@ -250,6 +252,50 @@ builder.Services.AddOpenApi(options =>
 // ==========================================
 
 builder.Services.AddAuthorization();
+
+// ==========================================
+// Django Integration HTTP Client Configuration
+// ==========================================
+
+void ConfigureDjangoHttpClient(IServiceProvider serviceProvider, HttpClient client)
+{
+    var configuration =
+        serviceProvider.GetRequiredService<IConfiguration>();
+
+    var baseUrl = configuration[
+        "IntegrationSettings:DjangoBaseUrl"];
+
+    var secret = configuration[
+        "IntegrationSettings:DjangoSharedSecret"];
+
+    if (string.IsNullOrWhiteSpace(baseUrl) ||
+        string.IsNullOrWhiteSpace(secret))
+    {
+        throw new InvalidOperationException(
+            "Django integration configuration is missing.");
+    }
+
+    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var djangoUri) ||
+        (djangoUri.Scheme != Uri.UriSchemeHttp &&
+         djangoUri.Scheme != Uri.UriSchemeHttps))
+    {
+        throw new InvalidOperationException(
+            "Django integration base URL is invalid.");
+    }
+
+    client.BaseAddress = djangoUri;
+
+    client.DefaultRequestHeaders.Add(
+        "X-Integration-Secret", secret);
+}
+
+builder.Services.AddHttpClient<IDjangoChatService, DjangoChatService>(
+    ConfigureDjangoHttpClient);
+
+builder.Services.AddHttpClient<IDjangoIntegrationService, DjangoIntegrationService>(
+    ConfigureDjangoHttpClient);
+
+builder.Services.AddHostedService<OutboxBackgroundService>();
 
 // ==========================================
 // Build Application

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219095256_EnforceSingleActiveTicketAssignment";
+    public override string LastMigrationId => "20261223082846_AddIntegrationOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -236,6 +236,53 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Customers");
+            });
+
+        modelBuilder.Entity("AITicket.Models.Entities.IntegrationOutbox", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("ExternalEventId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("LastError")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime?>("NextAttemptAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime?>("ProcessedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("RetryCount")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExternalEventId")
+                    .IsUnique();
+
+                b.ToTable("IntegrationOutbox");
             });
 
         modelBuilder.Entity("AITicket.Models.Entities.Notification", b =>

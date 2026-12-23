@@ -15,6 +15,7 @@ namespace AITicket.Repository.Implementations
         public async Task<Customer?> GetByUserIdAsync(string userId)
         {
             return await _dbSet
+                .Include(c => c.User)
                 .FirstOrDefaultAsync(c => c.UserId == userId);
         }
 

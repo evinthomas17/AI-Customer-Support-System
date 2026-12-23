@@ -1,8 +1,10 @@
 
+using AITicket.Data.Context;
 using AITicket.Models.DTOs.Complaint;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
 using AITicket.Service.Interfaces;
+using System.Text.Json;
 
 namespace AITicket.Service.Implementations
 {
@@ -11,15 +13,18 @@ namespace AITicket.Service.Implementations
         private readonly IComplaintRepository _complaintRepository;
         private readonly ICustomerRepository _customerRepository;
         private readonly IProductRepository _productRepository;
+        private readonly ApplicationDbContext _context;
 
         public ComplaintService(
             IComplaintRepository complaintRepository,
             ICustomerRepository customerRepository,
-            IProductRepository productRepository)
+            IProductRepository productRepository,
+            ApplicationDbContext context)
         {
             _complaintRepository = complaintRepository;
             _customerRepository = customerRepository;
             _productRepository = productRepository;
+            _context = context;
         }
 
         public async Task<ComplaintResponseDto> CreateComplaintAsync(
@@ -56,8 +61,43 @@ namespace AITicket.Service.Implementations
                 ProcessedAt = null
             };
 
-            await _complaintRepository.AddAsync(complaint);
-            await _complaintRepository.SaveChangesAsync();
+            // Save complaint and outbox event atomically.
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // Add and save the complaint to generate its ID.
+                await _complaintRepository.AddAsync(complaint);
+                await _context.SaveChangesAsync();
+
+                // Create the event payload using the generated complaint ID.
+                var outboxEvent = new IntegrationOutbox
+                {
+                    EventType = "complaint.created",
+                    ExternalEventId = $"complaint-{complaint.ComplaintId}",
+                    Payload = JsonSerializer.Serialize(new
+                    {
+                        complaint_id = complaint.ComplaintId,
+                        customer_id = customer.CustomerId
+                    }),
+                    Status = "Pending",
+                    RetryCount = 0,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _context.IntegrationOutbox.Add(outboxEvent);
+
+                await _context.SaveChangesAsync();
+
+                // Commit both records together.
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
 
             // Retrieve the saved complaint with related information.
             var savedComplaint =
@@ -88,7 +128,8 @@ namespace AITicket.Service.Implementations
                 await _complaintRepository.GetComplaintWithDetailsAsync(
                     complaintId);
 
-            if (complaint == null || complaint.CustomerId != customer.CustomerId)
+            if (complaint == null ||
+                complaint.CustomerId != customer.CustomerId)
             {
                 return null;
             }
