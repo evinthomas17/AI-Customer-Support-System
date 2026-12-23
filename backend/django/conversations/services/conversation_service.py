@@ -16,18 +16,22 @@ class ConversationService:
             .get(id=conversation_id)
         )
 
+        # Check whether the conversation is already initialized.
+        if conversation.messages.exists():
+            return {
+                "success": True,
+                "message": "Conversation is already initialized.",
+                "conversation_id": str(conversation.id)
+            }
+
+        # Only CREATED conversations can be initialized.
         if conversation.status != Conversation.Status.CREATED:
             return {
                 "success": False,
                 "message": "Conversation is not in created status."
             }
 
-        if conversation.messages.exists():
-            return {
-                "success": True,
-                "message": "Conversation is already initialized."
-            }
-
+        # Create the initial system message.
         Message.objects.create(
             conversation=conversation,
             role=Message.Role.SYSTEM,
@@ -41,8 +45,11 @@ class ConversationService:
             sequence_number=1
         )
 
+        # Activate the conversation.
         conversation.status = Conversation.Status.ACTIVE
-        conversation.save(update_fields=["status", "updated_at"])
+        conversation.save(
+            update_fields=["status", "updated_at"]
+        )
 
         return {
             "success": True,

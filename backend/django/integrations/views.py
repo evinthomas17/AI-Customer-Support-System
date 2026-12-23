@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .models import IntegrationEvent, IntegrationLog
+from .services.complaint_processor import ComplaintEventService
 
 
 @api_view(["POST"])
@@ -103,25 +104,74 @@ def receive_complaint_event(request):
         created = False
 
     response_data = {
-        "message": (
-            "Event received successfully."
-            if created else "Duplicate event received."
-        ),
         "event_id": event.id,
-        "created": created
+        "created": created,
     }
 
+    # Automatically process newly received or previously unprocessed events.
+    if event.status == IntegrationEvent.Status.RECEIVED:
+        try:
+            processing_result = ComplaintEventService.process_event(
+                event.id
+            )
+
+            event.refresh_from_db()
+
+            response_data["processing_status"] = event.status
+
+            if processing_result.get("success"):
+                response_data["message"] = (
+                    "Complaint event received and processed successfully."
+                )
+
+                if processing_result.get("conversation_id"):
+                    response_data["conversation_id"] = (
+                        processing_result["conversation_id"]
+                    )
+            else:
+                response_data["message"] = (
+                    "Event received but processing was not completed."
+                )
+
+        except Exception as ex:
+            event.refresh_from_db()
+
+            response_data["message"] = (
+                "Event received, but processing failed."
+            )
+            response_data["processing_status"] = event.status
+
+            IntegrationLog.objects.create(
+                direction=IntegrationLog.Direction.INBOUND,
+                endpoint=endpoint,
+                method=request.method,
+                request_status=202,
+                response_payload=response_data,
+                status=IntegrationLog.Status.FAILED,
+                error_message=str(ex)
+            )
+
+            return Response(
+                response_data,
+                status=status.HTTP_202_ACCEPTED
+            )
+
+    else:
+        response_data["message"] = "Duplicate event received."
+        response_data["processing_status"] = event.status
+
+    # Record successful receipt.
     IntegrationLog.objects.create(
         direction=IntegrationLog.Direction.INBOUND,
         endpoint=endpoint,
         method=request.method,
-        request_status=202 if created else 200,
+        request_status=200 if not created else 202,
         response_payload=response_data,
         status=IntegrationLog.Status.SUCCESS
     )
 
     return Response(
         response_data,
-        status=status.HTTP_202_ACCEPTED if created
-        else status.HTTP_200_OK
+        status=status.HTTP_200_OK if not created
+        else status.HTTP_202_ACCEPTED
     )
