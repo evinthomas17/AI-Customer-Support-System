@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     # Third-party apps
     'rest_framework',
     'channels',
+    'drf_spectacular',
+    'django_scalar',
 
     # Project apps
     'ai_assistant',
@@ -210,8 +212,15 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'AI Voice-Based Autonomous IT Support API',
+    'DESCRIPTION': 'API documentation for the AI IT Support and Ticket Management System.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
 
 # --------------------------------------------------
 # OLLAMA CONFIGURATION
@@ -230,7 +239,7 @@ GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-20b')
 
 DOTNET_API_BASE_URL = os.getenv('DOTNET_API_BASE_URL')
 
-DOTNET_INTERNAL_API_KEY = os.getenv('DOTNET_INTERNAL_API_KEY')
+DOTNET_DJANGO_SHARED_SECRET = os.getenv('DOTNET_DJANGO_SHARED_SECRET')
 
 
 # --------------------------------------------------

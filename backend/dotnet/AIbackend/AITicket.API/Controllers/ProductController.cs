@@ -93,6 +93,23 @@ namespace AITicket.API.Controllers
             }
         }
 
+        // PATCH: api/Product/{productId}/activate
+        [HttpPatch("{productId:int}/activate")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ActivateProduct(int productId)
+        {
+            var activated =
+                await _productService.ActivateProductAsync(productId);
+
+            if (!activated)
+                return NotFound(new { message = "Product not found." });
+
+            return Ok(new
+            {
+                message = "Product activated successfully."
+            });
+        }
+
         // PATCH: api/Product/{productId}/deactivate
         [HttpPatch("{productId:int}/deactivate")]
         [Authorize(Roles = "Admin")]

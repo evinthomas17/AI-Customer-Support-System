@@ -1,3 +1,4 @@
+
 using AITicket.Models.DTOs.Product;
 
 namespace AITicket.Service.Interfaces
@@ -13,6 +14,8 @@ namespace AITicket.Service.Interfaces
         Task<IEnumerable<ProductResponseDto>> GetActiveProductsAsync();
 
         Task<ProductResponseDto?> UpdateProductAsync(int productId, UpdateProductDto dto);
+
+        Task<bool> ActivateProductAsync(int productId);
 
         Task<bool> DeactivateProductAsync(int productId);
     }

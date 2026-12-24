@@ -1,3 +1,4 @@
+
 from rest_framework import serializers
 
 
@@ -10,3 +11,8 @@ class ChatMessageSerializer(serializers.Serializer):
         allow_blank=False,
         trim_whitespace=True
     )
+
+
+class ConversationCompletionSerializer(serializers.Serializer):
+
+    conversation_id = serializers.UUIDField()

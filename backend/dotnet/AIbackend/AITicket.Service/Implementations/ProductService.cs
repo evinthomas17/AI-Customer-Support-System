@@ -1,3 +1,4 @@
+
 using AITicket.Models.DTOs.Product;
 using AITicket.Models.Entities;
 using AITicket.Repository.Interfaces;
@@ -87,6 +88,21 @@ namespace AITicket.Service.Implementations
             await _productRepository.SaveChangesAsync();
 
             return MapToDto(product);
+        }
+
+        public async Task<bool> ActivateProductAsync(int productId)
+        {
+            var product = await _productRepository.GetByIdAsync(productId);
+
+            if (product == null)
+                return false;
+
+            product.IsActive = true;
+
+            _productRepository.Update(product);
+            await _productRepository.SaveChangesAsync();
+
+            return true;
         }
 
         public async Task<bool> DeactivateProductAsync(int productId)
