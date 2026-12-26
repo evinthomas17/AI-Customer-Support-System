@@ -1,8 +1,10 @@
+
 using System.Security.Cryptography;
 using System.Text;
 using AITicket.Data.Context;
 using AITicket.Models.DTOs.ComplaintSummary;
 using AITicket.Models.Entities;
+using AITicket.Service.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,13 +16,16 @@ namespace AITicket.API.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly INotificationService _notificationService;
 
         public ComplaintSummaryController(
             ApplicationDbContext context,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            INotificationService notificationService)
         {
             _context = context;
             _configuration = configuration;
+            _notificationService = notificationService;
         }
 
         private bool IsDjangoRequestAuthorized()
@@ -58,7 +63,12 @@ namespace AITicket.API.Controllers
                 .FirstOrDefaultAsync(s => s.ComplaintId == complaintId);
 
             if (existingSummary != null)
-                return Ok(new { message = "Complaint summary already exists." });
+                return Ok(new
+                {
+                    message = "Complaint summary already exists.",
+                    complaintId,
+                    summaryId = existingSummary.ComplaintSummaryId
+                });
 
             await using var transaction =
                 await _context.Database.BeginTransactionAsync();
@@ -80,13 +90,24 @@ namespace AITicket.API.Controllers
             complaint.ProcessedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            var notificationCount =
+                await _notificationService.CreateNotificationsForRoleAsync(
+                    "Admin",
+                    "New Complaint Summary Received",
+                    $"A new complaint summary has been generated for complaint #{complaintId}. " +
+                    $"Priority: {dto.Priority}. Category: {dto.Category}. " +
+                    "Please review the complaint and assign it to the appropriate team.",
+                    "ComplaintSummaryReceived");
+
             await transaction.CommitAsync();
 
             return Ok(new
             {
                 message = "Complaint summary saved successfully.",
                 complaintId,
-                summaryId = summary.ComplaintSummaryId
+                summaryId = summary.ComplaintSummaryId,
+                notificationsCreated = notificationCount
             });
         }
     }

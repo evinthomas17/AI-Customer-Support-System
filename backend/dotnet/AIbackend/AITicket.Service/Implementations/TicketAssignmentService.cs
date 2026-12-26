@@ -16,9 +16,8 @@ namespace AITicket.Service.Implementations
         private readonly ITechnicianRepository _technicianRepository;
         private readonly IComplaintRepository _complaintRepository;
         private readonly IUserRepository _userRepository;
-
         private readonly IGenericRepository<TicketHistory> _historyRepository;
-        private readonly IGenericRepository<Notification> _notificationRepository;
+        private readonly INotificationService _notificationService;
 
         public TicketAssignmentService(
             ITicketRepository ticketRepository,
@@ -29,7 +28,7 @@ namespace AITicket.Service.Implementations
             IComplaintRepository complaintRepository,
             IUserRepository userRepository,
             IGenericRepository<TicketHistory> historyRepository,
-            IGenericRepository<Notification> notificationRepository)
+            INotificationService notificationService)
         {
             _ticketRepository = ticketRepository;
             _assignmentRepository = assignmentRepository;
@@ -39,7 +38,7 @@ namespace AITicket.Service.Implementations
             _complaintRepository = complaintRepository;
             _userRepository = userRepository;
             _historyRepository = historyRepository;
-            _notificationRepository = notificationRepository;
+            _notificationService = notificationService;
         }
 
         // First-time ticket assignment.
@@ -299,55 +298,52 @@ namespace AITicket.Service.Implementations
                 await _historyRepository.AddAsync(history);
             }
 
-            // 15. Notify newly assigned technician.
-            await _notificationRepository.AddAsync(new Notification
-            {
-                UserId = technician.UserId,
-                TicketId = ticketId,
-                Title = isReassignment
-                    ? "Ticket Reassigned to You"
-                    : "New Ticket Assigned",
-                Message =
-                    $"Ticket {ticket.TicketNumber} has been assigned to you.",
-                NotificationType = "TicketAssignment",
-                IsRead = false,
-                CreatedAt = now
-            });
-
-            // 16. Notify old technician after reassignment.
-            if (previousTechnicianUser != null)
-            {
-                await _notificationRepository.AddAsync(new Notification
-                {
-                    UserId = previousTechnicianUser.Id,
-                    TicketId = ticketId,
-                    Title = "Ticket Reassigned",
-                    Message =
-                        $"Ticket {ticket.TicketNumber} has been reassigned to another technician.",
-                    NotificationType = "TicketReassignment",
-                    IsRead = false,
-                    CreatedAt = now
-                });
-            }
-
-            // 17. Notify customer.
-            await _notificationRepository.AddAsync(new Notification
-            {
-                UserId = complaint.Customer.UserId,
-                TicketId = ticketId,
-                Title = "Technician Assigned",
-                Message =
-                    $"A technician has been assigned to your ticket {ticket.TicketNumber}.",
-                NotificationType = "TicketAssignment",
-                IsRead = false,
-                CreatedAt = now
-            });
-
-            // 18. Save pending changes.
-            // All repositories must share the same scoped ApplicationDbContext.
+            // 15. Save assignment and history changes.
             await _assignmentRepository.SaveChangesAsync();
 
-            // 19. Return assignment response.
+            // 16. Notify the newly assigned technician.
+            await _notificationService.CreateNotificationAsync(
+                technician.UserId,
+                isReassignment
+                    ? "Ticket Reassigned to You"
+                    : "New Ticket Assigned",
+                $"Ticket {ticket.TicketNumber} has been assigned to you.",
+                "TicketAssignment",
+                ticketId);
+
+            // 17. Notify previous technician during reassignment.
+            if (previousTechnicianUser != null &&
+                previousTechnicianUser.IsActive)
+            {
+                await _notificationService.CreateNotificationAsync(
+                    previousTechnicianUser.Id,
+                    "Ticket Reassigned",
+                    $"Ticket {ticket.TicketNumber} has been reassigned to another technician.",
+                    "TicketReassignment",
+                    ticketId);
+            }
+
+            // 18. Notify customer.
+            await _notificationService.CreateNotificationAsync(
+                complaint.Customer.UserId,
+                "Technician Assigned",
+                $"A technician has been assigned to your ticket {ticket.TicketNumber}.",
+                "TicketAssignment",
+                ticketId);
+
+            // 19. Notify all active Admin users.
+            await _notificationService.CreateNotificationsForRoleAsync(
+                "Admin",
+                isReassignment
+                    ? "Ticket Reassigned"
+                    : "Ticket Assigned",
+                isReassignment
+                    ? $"Ticket {ticket.TicketNumber} has been reassigned to another technician."
+                    : $"Ticket {ticket.TicketNumber} has been assigned to a technician.",
+                "TicketAssignment",
+                ticketId);
+
+            // 20. Return assignment response.
             return new TicketAssignmentResponseDto
             {
                 TicketAssignmentId = assignment.TicketAssignmentId,
